@@ -1,0 +1,6 @@
+lmstudio
+numpy
+Pillow
+pydantic>=2
+requests
+transformers
