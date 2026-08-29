@@ -22,7 +22,6 @@ from types import SimpleNamespace
 
 from folder_paths import user_directory
 from pydantic import BaseModel
-import lmstudio as lms
 
 
 
@@ -40,6 +39,18 @@ from .lmstudio_prompt_template import (
     build_jinja_prompt_template_override,
     infer_reasoning_parsing_from_template,
 )
+
+
+def _get_lmstudio():
+    """Load the optional LM Studio SDK only when this node is executed."""
+    try:
+        import lmstudio
+    except ImportError as exc:
+        raise RuntimeError(
+            "LM Studio support requires the 'lmstudio' Python package. "
+            "Install this pack's requirements in ComfyUI's Python environment."
+        ) from exc
+    return lmstudio
 
 
 # pseudo_structured_json = {
@@ -467,7 +478,7 @@ def _needs_gemma_reasoning_parsing(model_key):
 
 
 def _prepare_chat(system_prompt, user_message, prepend_sys_prompt):
-    chat = lms.Chat()
+    chat = _get_lmstudio().Chat()
     message_text = user_message
     if prepend_sys_prompt and system_prompt.strip():
         message_text = f"{system_prompt}\n\n\n{user_message}"
@@ -522,7 +533,10 @@ class BenLmstudio:
                     "default": "You are a helpful AI assistant. don't provide links or images, don't use full sentences. It's essential to keep sections properly organized",
                     "lazy": False
                 }),
-                "model_key": (["google/gemma-3-12b"] + [m.model_key for m in lms.list_downloaded_models("llm")], ),
+                # Do not query LM Studio here. ComfyUI calls INPUT_TYPES while
+                # starting and rendering the node UI, so a model-server query
+                # here would make launching ComfyUI depend on an endpoint.
+                "model_key": ("STRING", {"default": DEFAULT_LLM}),
                 "auto_unload": ("BOOLEAN", {"default": False}),
                 "unload_delay": ("INT", {"default": 1800, "min": 0, "max": 3600, "step": 1}),
                 "seed": ("INT", {"default": -1, "min": -1, "max": 0xffffffffffffffff}),
@@ -563,6 +577,7 @@ class BenLmstudio:
             seed = random.randint(0, 0xffffffffffffffff)
 
         try:
+            lms = _get_lmstudio()
             # Get model reference with TTL if auto_unload is enabled
             if auto_unload:
                 # Use TTL for delayed unloading

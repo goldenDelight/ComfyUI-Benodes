@@ -8,15 +8,14 @@ from . import save_image_final_prompt
 from . import sanitizer_node
 from . import video_keyframe_sam2
 
-# This node extends ComfyUI-smZNodes.  Keep the rest of the pack available
-# when that optional custom-node dependency has not been installed.
+# This node extends ComfyUI-smZNodes. Keep the rest of the pack available
+# when that optional custom-node dependency is absent or cannot start with
+# the current ComfyUI version.
 try:
     from . import clip_text_encode_with_prompt
-except ModuleNotFoundError as exc:
-    if exc.name != "custom_nodes.ComfyUI_smZNodes":
-        raise
+except Exception as exc:
     clip_text_encode_with_prompt = None
-    print("[Benodes] Skipping Benodes CLIP Text Encode: install ComfyUI-smZNodes to enable it.")
+    print(f"[Benodes] Skipping Benodes CLIP Text Encode: {exc}")
 
 
 def _merge_dicts(*sources: dict[str, object]) -> dict[str, object]:
